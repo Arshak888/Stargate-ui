@@ -7,6 +7,7 @@ set -euo pipefail
 EXPECTED_VERSION="3.1.20261113-02"
 DKMS_VERSION="1.0.0"
 SOURCE_DIR="/usr/src/stargate-ui-amneziawg"
+DKMS_SOURCE_DIR="/usr/src/amneziawg-1.0.0"
 UNIT="${STARGATE_UI_UNIT:-stargate-ui.service}"
 
 if [[ "${EUID}" -ne 0 ]]; then
@@ -28,7 +29,10 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 BACKUP="/root/stargate-awg-pre-3.1-$STAMP"
 mkdir -p "$BACKUP"
 if [[ -d "$SOURCE_DIR" ]]; then
-  cp -a "$SOURCE_DIR" "$BACKUP/source"
+  cp -a "$SOURCE_DIR" "$BACKUP/extracted-source"
+fi
+if [[ -d "$DKMS_SOURCE_DIR" ]]; then
+  cp -a "$DKMS_SOURCE_DIR" "$BACKUP/dkms-source"
 fi
 if command -v dkms >/dev/null 2>&1; then
   dkms status >"$BACKUP/dkms-status.txt" 2>&1 || true
