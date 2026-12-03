@@ -6,3 +6,6 @@
 	path = third_party/telemt
 	url = https://github.com/Sir-MmD/telemt
 	branch = main
+[submodule "awgsrc/src"]
+	path = awgsrc/src
+	url = https://github.com/amnezia-vpn/amneziawg-linux-kernel-module

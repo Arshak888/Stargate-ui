@@ -1,8 +1,6 @@
-// Package awgsrc embeds the vendored AmneziaWG Linux kernel-module source tree so the
-// panel can DKMS-build the out-of-tree `amneziawg` module on the target host at provision
-// time. This is the project's only on-host compile: unlike the bundled static daemons, a
-// kernel module must match the running kernel, so it cannot be prebuilt. The source under
-// src/ is a pinned copy of github.com/amnezia-vpn/amneziawg-linux-kernel-module (AWG 1.0).
+// Package awgsrc embeds the pinned official AmneziaWG Linux kernel-module source tree.
+// The module is fetched as a Git submodule at the exact upstream commit recorded by the
+// repository, then embedded into the panel binary by build.sh after submodule initialization.
 package awgsrc
 
 import (
@@ -15,12 +13,15 @@ import (
 //go:embed all:src
 var srcFS embed.FS
 
-// Version is the vendored module version (matches src/dkms.conf PACKAGE_VERSION).
+// Version is the DKMS package version from the upstream dkms.conf. It remains 1.0.0
+// even though the protocol implementation is AmneziaWG 3.1.
 const Version = "1.0.0"
 
-// Extract writes the embedded module source tree into destDir (destDir gets Makefile,
-// Kbuild, dkms.conf, the .c/.h files, and the compat/ + crypto/ subdirs directly). The
-// caller then runs `make -C destDir dkms-install` + dkms add/build/install.
+// ProtocolVersion is the upstream module version in src/version.h.
+const ProtocolVersion = "3.1.20261113-02"
+
+// Extract writes the embedded module source tree into destDir. The caller then runs
+// make dkms-install and registers/builds/installs it through DKMS.
 func Extract(destDir string) error {
 	sub, err := fs.Sub(srcFS, "src")
 	if err != nil {
