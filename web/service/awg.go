@@ -834,6 +834,28 @@ func (s *AwgService) RenderClientConfigs(inbound *model.Inbound, email, endpoint
 				b.WriteString("H2 = " + obfs.H2 + "\n")
 				b.WriteString("H3 = " + obfs.H3 + "\n")
 				b.WriteString("H4 = " + obfs.H4 + "\n")
+				if obfs.Version >= wgtypes.AWG20 {
+					b.WriteString(fmt.Sprintf("S3 = %d\n", obfs.S3))
+					b.WriteString(fmt.Sprintf("S4 = %d\n", obfs.S4))
+					for key, value := range map[string]string{"I1": obfs.I1, "I2": obfs.I2, "I3": obfs.I3, "I4": obfs.I4, "I5": obfs.I5} {
+						if value != "" {
+							b.WriteString(key + " = " + value + "\n")
+						}
+					}
+				}
+				if obfs.Version >= wgtypes.AWG30 {
+					b.WriteString("HeaderProtectionKey = " + obfs.HeaderProtectionKey + "\n")
+					b.WriteString("ContentPaddingAddition = " + obfs.ContentPaddingAddition.String() + "\n")
+					b.WriteString("RekeyAfterTime = " + obfs.RekeyAfterTime.String() + "\n")
+					b.WriteString("RekeyTimeout = " + obfs.RekeyTimeout.String() + "\n")
+					b.WriteString("RejectAfterTime = " + obfs.RejectAfterTime.String() + "\n")
+					b.WriteString("KeepaliveTimeout = " + obfs.KeepaliveTimeout.String() + "\n")
+					b.WriteString("MaxHandshakeAttempts = " + obfs.MaxHandshakeAttempts.String() + "\n")
+				}
+				if obfs.Version >= wgtypes.AWG31 {
+					b.WriteString(fmt.Sprintf("RandomTrailers = %t\n", obfs.RandomTrailers))
+					b.WriteString(fmt.Sprintf("DisableCookies = %t\n", obfs.DisableCookies))
+				}
 				b.WriteString("\n[Peer]\n")
 				b.WriteString("PublicKey = " + settings.ServerPubKey + "\n")
 				if psk != "" {
@@ -877,8 +899,14 @@ func (s *AwgService) RenderClientConfigs(inbound *model.Inbound, email, endpoint
 // lock-step with RenderClientConfigs.
 type AwgClientParams struct {
 	WgcClientParams
-	Jc, Jmin, Jmax, S1, S2 int
-	H1, H2, H3, H4         string
+	Version string
+	Jc, Jmin, Jmax, S1, S2, S3, S4 int
+	H1, H2, H3, H4 string
+	I1, I2, I3, I4, I5 string
+	HeaderProtectionKey string
+	ContentPaddingAddition, RekeyAfterTime, RekeyTimeout string
+	RejectAfterTime, KeepaliveTimeout, MaxHandshakeAttempts string
+	RandomTrailers, DisableCookies bool
 }
 
 // RenderClientParams mirrors RenderClientConfigs (same targets/devices loop + obfs)
@@ -959,8 +987,19 @@ func (s *AwgService) RenderClientParams(inbound *model.Inbound, email, endpointH
 						DNS:          dns,
 						AllowedIPs:   []string{"0.0.0.0/0"},
 					},
-					Jc: obfs.Jc, Jmin: obfs.Jmin, Jmax: obfs.Jmax, S1: obfs.S1, S2: obfs.S2,
+					Version: settings.Version,
+					Jc: obfs.Jc, Jmin: obfs.Jmin, Jmax: obfs.Jmax,
+					S1: obfs.S1, S2: obfs.S2, S3: obfs.S3, S4: obfs.S4,
 					H1: obfs.H1, H2: obfs.H2, H3: obfs.H3, H4: obfs.H4,
+					I1: obfs.I1, I2: obfs.I2, I3: obfs.I3, I4: obfs.I4, I5: obfs.I5,
+					HeaderProtectionKey: obfs.HeaderProtectionKey,
+					ContentPaddingAddition: obfs.ContentPaddingAddition.String(),
+					RekeyAfterTime: obfs.RekeyAfterTime.String(),
+					RekeyTimeout: obfs.RekeyTimeout.String(),
+					RejectAfterTime: obfs.RejectAfterTime.String(),
+					KeepaliveTimeout: obfs.KeepaliveTimeout.String(),
+					MaxHandshakeAttempts: obfs.MaxHandshakeAttempts.String(),
+					RandomTrailers: obfs.RandomTrailers, DisableCookies: obfs.DisableCookies,
 				})
 			}
 		}
