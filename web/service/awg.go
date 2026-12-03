@@ -14,6 +14,7 @@ import (
 
 	wgctrl "github.com/Jipok/wgctrl-go"
 	"github.com/Jipok/wgctrl-go/wgtypes"
+	"github.com/mhsanaei/3x-ui/v2/awgsrc"
 	"github.com/mhsanaei/3x-ui/v2/database"
 	"github.com/mhsanaei/3x-ui/v2/database/model"
 	"github.com/mhsanaei/3x-ui/v2/logger"
@@ -261,6 +262,21 @@ func (b awgObfs) validate() error {
 	}
 	if b.Version >= wgtypes.AWG31 && (!b.RandomTrailers || !b.DisableCookies) {
 		return fmt.Errorf("AmneziaWG 3.1 requires RandomTrailers and DisableCookies")
+	}
+	return nil
+}
+
+func validateAwgKernelGeneration(version wgtypes.AmneziaVersion) error {
+	if version <= wgtypes.AWG15 {
+		return nil
+	}
+	installed := amneziawgInstalledVersion()
+	if installed != awgsrc.ProtocolVersion {
+		if installed == "" {
+			installed = "unknown"
+		}
+		return fmt.Errorf("AmneziaWG %s profiles require kernel module %s; installed module is %s",
+			version.String(), awgsrc.ProtocolVersion, installed)
 	}
 	return nil
 }
@@ -809,6 +825,9 @@ func (s *AwgService) RenderClientConfigs(inbound *model.Inbound, email, endpoint
 	if err := obfs.validate(); err != nil {
 		return nil, err
 	}
+	if err := validateAwgKernelGeneration(obfs.Version); err != nil {
+		return nil, err
+	}
 
 	type endpointTarget struct {
 		host   string
@@ -963,6 +982,9 @@ func (s *AwgService) RenderClientParams(inbound *model.Inbound, email, endpointH
 	}
 	obfs := settings.resolveObfs()
 	if err := obfs.validate(); err != nil {
+		return nil, err
+	}
+	if err := validateAwgKernelGeneration(obfs.Version); err != nil {
 		return nil, err
 	}
 	type endpointTarget struct {
