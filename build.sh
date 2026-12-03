@@ -36,9 +36,9 @@ Skip work (iterating on Go code):
       --skip-bundle       reuse the VPN daemon bundle even when it looks stale
 
 Force work (picking up new upstream):
-      --latest            move the submodules to their tracked branch TIPS and rebuild
-                          the core from that. The new pin is left uncommitted; run
-                          'git add third_party/<name>' to persist it for everyone else
+      --latest            move third_party/* to their tracked branch TIPS and rebuild
+                          the core from that. The AmneziaWG source remains pinned.
+                          The new third_party pins are left uncommitted; commit them to persist
       --update-submodules hard-sync the submodules back to the RECORDED pins,
                           discarding any local work in them
       --force-core        rebuild the Xray core even when the pin is unchanged
@@ -181,8 +181,8 @@ if [[ "$SKIP_SUBMODULES" != "1" && -f .gitmodules ]]; then
         # longer matches the new HEAD. The parent's recorded pin is left dirty on
         # purpose; commit third_party/* yourself to persist the bump.
         step "pulling LATEST upstream submodule commits (--latest)"
-        do_run git submodule update --init --remote --recursive
-        info "submodules moved to branch tips — 'git add third_party/*' + commit to persist the new pin"
+        do_run git submodule update --init --remote --recursive -- third_party/Xray-core third_party/telemt
+        info "third_party submodules moved to branch tips — AmneziaWG source stayed pinned"
     elif [[ "$SUBMODULES_UPDATE" == "1" ]]; then
         step "syncing pinned submodules (--update-submodules)"
         do_run git submodule update --init --recursive
