@@ -1296,30 +1296,112 @@ func setRawInt(raw map[string]json.RawMessage, key string, n int) {
 // (in [5, 2^31-1]) when any is missing. Returns whether raw changed.
 func ensureAwgObfuscation(raw map[string]json.RawMessage) bool {
 	changed := false
-	defInts := []struct {
-		k string
-		v int
-	}{{"jc", 4}, {"jmin", 8}, {"jmax", 80}, {"s1", 77}, {"s2", 90}}
-	for _, d := range defInts {
-		if _, ok := raw[d.k]; !ok {
-			setRawInt(raw, d.k, d.v)
-			changed = true
-		}
-	}
-	need := false
-	for _, k := range []string{"h1", "h2", "h3", "h4"} {
-		if strings.TrimSpace(jsonString(raw[k])) == "" {
-			need = true
-		}
-	}
-	if need {
-		vals := uniqueMagic(4)
-		for i, k := range []string{"h1", "h2", "h3", "h4"} {
-			setRawString(raw, k, vals[i])
-		}
+	version := strings.TrimSpace(jsonString(raw["awgVersion"]))
+	if version == "" {
+		version = "1.0"
+		setRawString(raw, "awgVersion", version)
 		changed = true
 	}
-	return changed
+	var target wgtypes.AmneziaVersion
+	switch version {
+	case "2.0":
+		target = wgtypes.AWG20
+	case "3.0":
+		target = wgtypes.AWG30
+	case "3.1":
+		target = wgtypes.AWG31
+	default:
+		version, target = "1.0", wgtypes.AWG15
+	}
+	if jsonString(raw["awgVersion"]) != version {
+		setRawString(raw, "awgVersion", version)
+		changed = true
+	}
+
+	marker := strings.TrimSpace(jsonString(raw["awgParamVersion"]))
+	legacyHasHeaders := true
+	for _, key := range []string{"h1", "h2", "h3", "h4"} {
+		if strings.TrimSpace(jsonString(raw[key])) == "" {
+			legacyHasHeaders = false
+			break
+		}
+	}
+	// Preserve every existing AWG 1.0 profile on first panel upgrade. The marker is
+	// added without regenerating keys or headers, so a routine panel restart does not
+	// invalidate already distributed client files.
+	if marker == "" && version == "1.0" && legacyHasHeaders {
+		setRawString(raw, "awgParamVersion", version)
+		return true
+	}
+	if marker == version {
+		return changed
+	}
+
+	var cfg wgtypes.Config
+	cfg.GenerateAmneziaParams(target)
+	setInt := func(key string, value *int) {
+		if value != nil {
+			setRawInt(raw, key, *value)
+		}
+	}
+	setString := func(key string, value *string) {
+		if value != nil {
+			setRawString(raw, key, *value)
+		}
+	}
+	setInt("jc", cfg.Jc)
+	setInt("jmin", cfg.Jmin)
+	setInt("jmax", cfg.Jmax)
+	setInt("s1", cfg.S1)
+	setInt("s2", cfg.S2)
+	setInt("s3", cfg.S3)
+	setInt("s4", cfg.S4)
+	setString("h1", cfg.H1)
+	setString("h2", cfg.H2)
+	setString("h3", cfg.H3)
+	setString("h4", cfg.H4)
+	setString("i1", cfg.I1)
+	setString("i2", cfg.I2)
+	setString("i3", cfg.I3)
+	setString("i4", cfg.I4)
+	setString("i5", cfg.I5)
+	if cfg.HeaderProtectionKey != nil {
+		key := wgtypes.Key(*cfg.HeaderProtectionKey)
+		setRawString(raw, "headerProtectionKey", key.String())
+	} else {
+		setRawString(raw, "headerProtectionKey", "")
+	}
+	if cfg.ContentPaddingAddition != nil {
+		setRawString(raw, "contentPaddingAddition", cfg.ContentPaddingAddition.String())
+	}
+	if cfg.RekeyAfterTime != nil {
+		setRawString(raw, "rekeyAfterTime", cfg.RekeyAfterTime.String())
+	}
+	if cfg.RekeyTimeout != nil {
+		setRawString(raw, "rekeyTimeout", cfg.RekeyTimeout.String())
+	}
+	if cfg.RejectAfterTime != nil {
+		setRawString(raw, "rejectAfterTime", cfg.RejectAfterTime.String())
+	}
+	if cfg.KeepaliveTimeout != nil {
+		setRawString(raw, "keepaliveTimeout", cfg.KeepaliveTimeout.String())
+	}
+	if cfg.MaxHandshakeAttempts != nil {
+		setRawString(raw, "maxHandshakeAttempts", cfg.MaxHandshakeAttempts.String())
+	}
+	if cfg.RandomTrailers != nil {
+		setRawBool(raw, "randomTrailers", *cfg.RandomTrailers)
+	}
+	if cfg.DisableCookies != nil {
+		setRawBool(raw, "disableCookies", *cfg.DisableCookies)
+	}
+	setRawString(raw, "awgParamVersion", version)
+	return true
+}
+
+func setRawBool(raw map[string]json.RawMessage, key string, value bool) {
+	b, _ := json.Marshal(value)
+	raw[key] = b
 }
 
 // uniqueMagic returns n distinct random magic-header values (decimal strings) in [5, 2^31-1].
