@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 //go:embed all:src
@@ -27,7 +28,7 @@ func Extract(destDir string) error {
 	if err != nil {
 		return err
 	}
-	return fs.WalkDir(sub, ".", func(path string, d fs.DirEntry, err error) error {
+	if err := fs.WalkDir(sub, ".", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -43,5 +44,24 @@ func Extract(destDir string) error {
 			return err
 		}
 		return os.WriteFile(target, data, 0644)
-	})
+	}); err != nil {
+		return err
+	}
+
+	// Upstream uses WIREGUARD_VERSION for both the DKMS package directory (1.0.0)
+	// and the module's displayed protocol version. Keep DKMS_VERSION stable so
+	// upgrades replace the same DKMS package, but let version.h supply the actual
+	// AmneziaWG 3.1 protocol version for modinfo and the module's sysfs version.
+	kbuildPath := filepath.Join(destDir, "Kbuild")
+	kbuild, err := os.ReadFile(kbuildPath)
+	if err != nil {
+		return err
+	}
+	const override = `ccflags-$(if $(WIREGUARD_VERSION),y,) += -D'WIREGUARD_VERSION="$(WIREGUARD_VERSION)"'`
+	if !strings.Contains(string(kbuild), override) {
+		return fmt.Errorf("unexpected upstream Kbuild: WIREGUARD_VERSION override not found")
+	}
+	patched := strings.Replace(string(kbuild), override,
+		"# WIREGUARD_VERSION comes from version.h; DKMS package version is managed separately.", 1)
+	return os.WriteFile(kbuildPath, []byte(patched), 0644)
 }
