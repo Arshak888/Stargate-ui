@@ -179,6 +179,7 @@ var uiSettingsBlobs = map[model.Protocol]string{
 }`,
 
 	model.AWG: `{
+  "awgVersion": "1.0",
   "dns1": "1.1.1.1",
   "dns2": "1.0.0.1",
   "mtu": 1420,
