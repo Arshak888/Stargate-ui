@@ -179,6 +179,9 @@ func ensureAmneziawg() ProvisionStep {
 	if !moduleAvailable(amneziawgModule) {
 		return warn("amneziawg built but not loadable (check Secure Boot / dmesg), AmneziaWG unavailable")
 	}
+	if actual := amneziawgInstalledVersion(); actual != awgsrc.ProtocolVersion {
+		return warn("module loaded but reports version " + actual + "; expected " + awgsrc.ProtocolVersion)
+	}
 
 	// Persist so the module autoloads at boot.
 	_ = os.WriteFile("/etc/modules-load.d/amneziawg.conf", []byte("amneziawg\n"), 0644)
