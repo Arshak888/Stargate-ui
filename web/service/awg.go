@@ -65,16 +65,42 @@ type awgSettings struct {
 	Dns2 string `json:"dns2"`
 	Mtu  int    `json:"mtu"`
 
-	// AWG 1.0 obfuscation parameters (per-inbound, shared by all this inbound's clients).
+	// Protocol generation is per inbound. Missing values are treated as legacy 1.0
+	// so upgrading the panel never silently invalidates existing client profiles.
+	Version string `json:"awgVersion"`
+
+	// AmneziaWG handshake and packet-shaping parameters.
 	Jc   *int   `json:"jc"`
 	Jmin *int   `json:"jmin"`
 	Jmax *int   `json:"jmax"`
 	S1   *int   `json:"s1"`
 	S2   *int   `json:"s2"`
+	S3   *int   `json:"s3"`
+	S4   *int   `json:"s4"`
 	H1   string `json:"h1"`
 	H2   string `json:"h2"`
 	H3   string `json:"h3"`
 	H4   string `json:"h4"`
+	I1   string `json:"i1"`
+	I2   string `json:"i2"`
+	I3   string `json:"i3"`
+	I4   string `json:"i4"`
+	I5   string `json:"i5"`
+
+	// AmneziaWG 3.x transport protection. The shared header key is emitted only
+	// in the client profile and is never displayed in the inbound form.
+	HeaderProtectionKey   string `json:"headerProtectionKey"`
+	ContentPaddingAddition string `json:"contentPaddingAddition"`
+	RekeyAfterTime         string `json:"rekeyAfterTime"`
+	RekeyTimeout           string `json:"rekeyTimeout"`
+	RejectAfterTime        string `json:"rejectAfterTime"`
+	KeepaliveTimeout       string `json:"keepaliveTimeout"`
+	MaxHandshakeAttempts   string `json:"maxHandshakeAttempts"`
+	RandomTrailers         bool   `json:"randomTrailers"`
+	DisableCookies         bool   `json:"disableCookies"`
+
+	// Set when parameters are generated; used to detect an explicit version change.
+	ParamVersion string `json:"awgParamVersion"`
 
 	ClientToClient    bool               `json:"clientToClient"`
 	CrossInbound      bool               `json:"crossInbound"`
@@ -142,14 +168,46 @@ func (o *awgSettings) mtu() int {
 	return wgDefaultMTU
 }
 
-// awgObfs is the resolved (defaults applied) AWG 1.0 obfuscation parameter set.
+// awgObfs is the resolved, version-aware AmneziaWG parameter set.
 type awgObfs struct {
-	Jc, Jmin, Jmax, S1, S2 int
-	H1, H2, H3, H4         string
+	Version wgtypes.AmneziaVersion
+	Jc, Jmin, Jmax, S1, S2, S3, S4 int
+	H1, H2, H3, H4                 string
+	I1, I2, I3, I4, I5             string
+	HeaderProtectionKey            string
+	ContentPaddingAddition          wgtypes.UintRange
+	RekeyAfterTime                  wgtypes.UintRange
+	RekeyTimeout                    wgtypes.UintRange
+	RejectAfterTime                 wgtypes.UintRange
+	KeepaliveTimeout                wgtypes.UintRange
+	MaxHandshakeAttempts            wgtypes.UintRange
+	RandomTrailers, DisableCookies  bool
 }
 
-// resolveObfs applies recommended defaults for any unset numeric params (magic headers are
-// minted by ReconcileKeys, so they are normally present).
+func (o *awgSettings) version() wgtypes.AmneziaVersion {
+	switch strings.TrimSpace(o.Version) {
+	case "3.1":
+		return wgtypes.AWG31
+	case "3.0":
+		return wgtypes.AWG30
+	case "2.0":
+		return wgtypes.AWG20
+	default:
+		// Older inbounds have no version field and retain their existing AWG 1.0
+		// profile. AWG15 is the library's representation for static 1.x headers.
+		return wgtypes.AWG15
+	}
+}
+
+func parseAwgRange(s string) wgtypes.UintRange {
+	r, err := wgtypes.ParseUintRange(strings.TrimSpace(s))
+	if err != nil {
+		return wgtypes.UintRange{}
+	}
+	return r
+}
+
+// resolveObfs applies safe legacy defaults and parses the generated 2.x/3.x ranges.
 func (o *awgSettings) resolveObfs() awgObfs {
 	pick := func(p *int, def int) int {
 		if p != nil {
@@ -158,27 +216,90 @@ func (o *awgSettings) resolveObfs() awgObfs {
 		return def
 	}
 	return awgObfs{
-		Jc:   pick(o.Jc, 4),
-		Jmin: pick(o.Jmin, 8),
-		Jmax: pick(o.Jmax, 80),
-		S1:   pick(o.S1, 77),
-		S2:   pick(o.S2, 90),
-		H1:   o.H1, H2: o.H2, H3: o.H3, H4: o.H4,
+		Version: o.version(),
+		Jc: pick(o.Jc, 4), Jmin: pick(o.Jmin, 8), Jmax: pick(o.Jmax, 80),
+		S1: pick(o.S1, 77), S2: pick(o.S2, 90),
+		S3: pick(o.S3, 0), S4: pick(o.S4, 0),
+		H1: o.H1, H2: o.H2, H3: o.H3, H4: o.H4,
+		I1: o.I1, I2: o.I2, I3: o.I3, I4: o.I4, I5: o.I5,
+		HeaderProtectionKey: o.HeaderProtectionKey,
+		ContentPaddingAddition: parseAwgRange(o.ContentPaddingAddition),
+		RekeyAfterTime: parseAwgRange(o.RekeyAfterTime),
+		RekeyTimeout: parseAwgRange(o.RekeyTimeout),
+		RejectAfterTime: parseAwgRange(o.RejectAfterTime),
+		KeepaliveTimeout: parseAwgRange(o.KeepaliveTimeout),
+		MaxHandshakeAttempts: parseAwgRange(o.MaxHandshakeAttempts),
+		RandomTrailers: o.RandomTrailers, DisableCookies: o.DisableCookies,
 	}
 }
 
 func (b awgObfs) sig() string {
-	return fmt.Sprintf("%d|%d|%d|%d|%d|%s|%s|%s|%s", b.Jc, b.Jmin, b.Jmax, b.S1, b.S2, b.H1, b.H2, b.H3, b.H4)
+	return fmt.Sprintf("%d|%d|%d|%d|%d|%d|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%v|%v|%v|%v|%v|%v|%t|%t",
+		b.Version, b.Jc, b.Jmin, b.Jmax, b.S1, b.S2, b.S3, b.H1, b.H2, b.H3, b.H4,
+		b.I1, b.I2, b.I3, b.I4, b.I5, b.HeaderProtectionKey,
+		b.ContentPaddingAddition, b.RekeyAfterTime, b.RekeyTimeout, b.RejectAfterTime,
+		b.KeepaliveTimeout, b.MaxHandshakeAttempts, b.RandomTrailers, b.DisableCookies)
 }
 
-// apply writes the obfuscation params into a wgtypes.Config (only when H1-H4 are present).
+// apply writes all parameters supported by the selected generation to wgctrl.
 func (b awgObfs) apply(cfg *wgtypes.Config) {
 	jc, jmin, jmax, s1, s2 := b.Jc, b.Jmin, b.Jmax, b.S1, b.S2
 	cfg.Jc, cfg.Jmin, cfg.Jmax = &jc, &jmin, &jmax
 	cfg.S1, cfg.S2 = &s1, &s2
-	if b.H1 != "" {
-		h1, h2, h3, h4 := b.H1, b.H2, b.H3, b.H4
-		cfg.H1, cfg.H2, cfg.H3, cfg.H4 = &h1, &h2, &h3, &h4
+	if b.Version >= wgtypes.AWG20 {
+		s3, s4 := b.S3, b.S4
+		cfg.S3, cfg.S4 = &s3, &s4
+	}
+	setString := func(value string, target **string) {
+		if value != "" {
+			v := value
+			*target = &v
+		}
+	}
+	setString(b.H1, &cfg.H1)
+	setString(b.H2, &cfg.H2)
+	setString(b.H3, &cfg.H3)
+	setString(b.H4, &cfg.H4)
+	if b.Version >= wgtypes.AWG20 {
+		setString(b.I1, &cfg.I1)
+		setString(b.I2, &cfg.I2)
+		setString(b.I3, &cfg.I3)
+		setString(b.I4, &cfg.I4)
+		setString(b.I5, &cfg.I5)
+	}
+	if b.Version >= wgtypes.AWG30 {
+		if key, err := wgtypes.ParseKey(b.HeaderProtectionKey); err == nil {
+			k := [32]byte(key)
+			cfg.HeaderProtectionKey = &k
+		}
+		if !b.ContentPaddingAddition.IsZero() {
+			r := b.ContentPaddingAddition
+			cfg.ContentPaddingAddition = &r
+		}
+		if !b.RekeyAfterTime.IsZero() {
+			r := b.RekeyAfterTime
+			cfg.RekeyAfterTime = &r
+		}
+		if !b.RekeyTimeout.IsZero() {
+			r := b.RekeyTimeout
+			cfg.RekeyTimeout = &r
+		}
+		if !b.RejectAfterTime.IsZero() {
+			r := b.RejectAfterTime
+			cfg.RejectAfterTime = &r
+		}
+		if !b.KeepaliveTimeout.IsZero() {
+			r := b.KeepaliveTimeout
+			cfg.KeepaliveTimeout = &r
+		}
+		if !b.MaxHandshakeAttempts.IsZero() {
+			r := b.MaxHandshakeAttempts
+			cfg.MaxHandshakeAttempts = &r
+		}
+	}
+	if b.Version >= wgtypes.AWG31 {
+		rt, dc := b.RandomTrailers, b.DisableCookies
+		cfg.RandomTrailers, cfg.DisableCookies = &rt, &dc
 	}
 }
 
