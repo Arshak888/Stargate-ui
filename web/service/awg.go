@@ -1387,9 +1387,16 @@ func ensureAwgObfuscation(raw map[string]json.RawMessage) bool {
 				setRawInt(raw, d.key, d.def)
 			}
 		}
-		vals := uniqueMagic(4)
-		for i, key := range []string{"h1", "h2", "h3", "h4"} {
+		needHeaders := false
+		for _, key := range []string{"h1", "h2", "h3", "h4"} {
 			if strings.TrimSpace(jsonString(raw[key])) == "" {
+				needHeaders = true
+				break
+			}
+		}
+		if needHeaders {
+			vals := uniqueMagic(4)
+			for i, key := range []string{"h1", "h2", "h3", "h4"} {
 				setRawString(raw, key, vals[i])
 			}
 		}
