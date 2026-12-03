@@ -233,6 +233,38 @@ func (o *awgSettings) resolveObfs() awgObfs {
 	}
 }
 
+func (b awgObfs) validate() error {
+	for name, value := range map[string]string{"H1": b.H1, "H2": b.H2, "H3": b.H3, "H4": b.H4} {
+		if strings.TrimSpace(value) == "" {
+			return fmt.Errorf("AmneziaWG %s profile is missing %s", b.Version.String(), name)
+		}
+	}
+	if b.Version >= wgtypes.AWG30 {
+		if _, err := wgtypes.ParseKey(b.HeaderProtectionKey); err != nil {
+			return fmt.Errorf("AmneziaWG %s profile has an invalid header-protection key: %w", b.Version.String(), err)
+		}
+		if b.S1 < 12 || b.S2 < 12 || b.S3 < 12 || b.S4 < 12 {
+			return fmt.Errorf("AmneziaWG %s requires S1-S4 padding of at least 12 bytes", b.Version.String())
+		}
+		for name, value := range map[string]wgtypes.UintRange{
+			"ContentPaddingAddition": b.ContentPaddingAddition,
+			"RekeyAfterTime": b.RekeyAfterTime,
+			"RekeyTimeout": b.RekeyTimeout,
+			"RejectAfterTime": b.RejectAfterTime,
+			"KeepaliveTimeout": b.KeepaliveTimeout,
+			"MaxHandshakeAttempts": b.MaxHandshakeAttempts,
+		} {
+			if value.IsZero() {
+				return fmt.Errorf("AmneziaWG %s profile is missing %s", b.Version.String(), name)
+			}
+		}
+	}
+	if b.Version >= wgtypes.AWG31 && (!b.RandomTrailers || !b.DisableCookies) {
+		return fmt.Errorf("AmneziaWG 3.1 requires RandomTrailers and DisableCookies")
+	}
+	return nil
+}
+
 func (b awgObfs) sig() string {
 	return fmt.Sprintf("%d|%d|%d|%d|%d|%d|%d|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%v|%v|%v|%v|%v|%v|%t|%t",
 		b.Version, b.Jc, b.Jmin, b.Jmax, b.S1, b.S2, b.S3, b.S4, b.H1, b.H2, b.H3, b.H4,
@@ -555,6 +587,9 @@ func (s *AwgService) buildPeers(inbound *model.Inbound, settings *awgSettings, d
 // is fresh OR any of them changed (tracked via lastObfs), so an obfuscation edit takes effect
 // without disturbing unrelated live sessions.
 func (s *AwgService) reconcilePeers(cl *wgctrl.Client, iface string, priv *wgtypes.Key, port int, obfs awgObfs, desired []wgtypes.PeerConfig) error {
+	if err := obfs.validate(); err != nil {
+		return err
+	}
 	dev, derr := cl.Device(iface)
 	if derr == nil && dev != nil && obfs.Version > dev.AmneziaVersion {
 		return fmt.Errorf("inbound requires AmneziaWG %s but kernel module supports %s; upgrade the kernel module before enabling this generation",
@@ -763,14 +798,17 @@ func (o *awgSettings) dnsList() string {
 }
 
 // RenderClientConfigs returns the AmneziaWG .conf(s) for the account with the given email.
-// Identical to WgcService.RenderClientConfigs plus the AWG 1.0 obfuscation lines in [Interface]
-// (which a plain WireGuard client rejects , an AmneziaWG-aware client is required).
+// Identical to WgcService.RenderClientConfigs plus the selected generation's AmneziaWG
+// parameters in [Interface] (a plain WireGuard client cannot import these profiles).
 func (s *AwgService) RenderClientConfigs(inbound *model.Inbound, email, endpointHost string) ([]AwgClientConfig, error) {
 	settings, err := s.parseSettings(inbound)
 	if err != nil {
 		return nil, err
 	}
 	obfs := settings.resolveObfs()
+	if err := obfs.validate(); err != nil {
+		return nil, err
+	}
 
 	type endpointTarget struct {
 		host   string
@@ -841,9 +879,12 @@ func (s *AwgService) RenderClientConfigs(inbound *model.Inbound, email, endpoint
 				if obfs.Version >= wgtypes.AWG20 {
 					b.WriteString(fmt.Sprintf("S3 = %d\n", obfs.S3))
 					b.WriteString(fmt.Sprintf("S4 = %d\n", obfs.S4))
-					for key, value := range map[string]string{"I1": obfs.I1, "I2": obfs.I2, "I3": obfs.I3, "I4": obfs.I4, "I5": obfs.I5} {
-						if value != "" {
-							b.WriteString(key + " = " + value + "\n")
+					for _, item := range []struct{ key, value string }{
+						{"I1", obfs.I1}, {"I2", obfs.I2}, {"I3", obfs.I3},
+						{"I4", obfs.I4}, {"I5", obfs.I5},
+					} {
+						if item.value != "" {
+							b.WriteString(item.key + " = " + item.value + "\n")
 						}
 					}
 				}
@@ -921,6 +962,9 @@ func (s *AwgService) RenderClientParams(inbound *model.Inbound, email, endpointH
 		return nil, err
 	}
 	obfs := settings.resolveObfs()
+	if err := obfs.validate(); err != nil {
+		return nil, err
+	}
 	type endpointTarget struct {
 		host   string
 		port   int
