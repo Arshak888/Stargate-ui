@@ -9,3 +9,4 @@
 [submodule "awgsrc/src"]
 	path = awgsrc/src
 	url = https://github.com/amnezia-vpn/amneziawg-linux-kernel-module
+	branch = master
