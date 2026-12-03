@@ -7,7 +7,7 @@ set -euo pipefail
 EXPECTED_VERSION="3.1.20261113-02"
 DKMS_VERSION="1.0.0"
 SOURCE_DIR="/usr/src/stargate-ui-amneziawg"
-UNIT="stargate-ui.service"
+UNIT="${STARGATE_UI_UNIT:-stargate-ui.service}"
 
 if [[ "${EUID}" -ne 0 ]]; then
   echo "Run as root: sudo bash scripts/upgrade-amneziawg-3.1.sh" >&2
@@ -48,7 +48,11 @@ if command -v ip >/dev/null 2>&1; then
 fi
 
 if lsmod | grep -q '^amneziawg '; then
-  modprobe -r amneziawg
+  if ! modprobe -r amneziawg; then
+    echo "Could not unload amneziawg. No DKMS files were removed." >&2
+    [[ "$WAS_ACTIVE" -eq 1 ]] && systemctl start "$UNIT" || true
+    exit 1
+  fi
 fi
 
 if lsmod | grep -q '^amneziawg '; then
