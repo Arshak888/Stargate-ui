@@ -92,4 +92,4 @@ else
 fi
 
 echo "Migration complete. Backup: $BACKUP"
-echo "Re-export and reinstall AmneziaWG client profiles before reconnecting users."
+echo "Existing inbounds retain their saved generation. Re-export profiles only for inbounds switched to 3.1."
