@@ -267,7 +267,9 @@ func (b awgObfs) validate() error {
 }
 
 func validateAwgKernelGeneration(version wgtypes.AmneziaVersion) error {
-	if version <= wgtypes.AWG15 {
+	if version < wgtypes.AWG30 {
+		// The currently shipped kernel module is generation 2 and can still serve
+		// legacy 1.x and AWG 2.0 profiles. Only 3.x needs the new module generation.
 		return nil
 	}
 	installed := amneziawgInstalledVersion()
