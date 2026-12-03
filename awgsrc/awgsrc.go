@@ -53,7 +53,7 @@ func Extract(destDir string) error {
 	// and the module's displayed protocol version. Keep DKMS_VERSION stable so
 	// upgrades replace the same DKMS package, but let version.h supply the actual
 	// AmneziaWG 3.1 protocol version for modinfo and the module's sysfs version.
-	kbuildPath := filepath.Join(destDir, "Kbuild")
+	kbuildPath := filepath.Join(destDir, "src", "Kbuild")
 	kbuild, err := os.ReadFile(kbuildPath)
 	if err != nil {
 		return err
