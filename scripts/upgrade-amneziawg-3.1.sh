@@ -62,7 +62,7 @@ if lsmod | grep -q '^amneziawg '; then
 fi
 
 if command -v dkms >/dev/null 2>&1; then
-  dkms remove "amneziawg/$DKMS_VERSION" --all || true
+  dkms remove -m amneziawg -v "$DKMS_VERSION" --all || true
 fi
 rm -rf "$SOURCE_DIR"
 rm -f /etc/modules-load.d/amneziawg.conf
