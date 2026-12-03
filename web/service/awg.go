@@ -234,8 +234,8 @@ func (o *awgSettings) resolveObfs() awgObfs {
 }
 
 func (b awgObfs) sig() string {
-	return fmt.Sprintf("%d|%d|%d|%d|%d|%d|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%v|%v|%v|%v|%v|%v|%t|%t",
-		b.Version, b.Jc, b.Jmin, b.Jmax, b.S1, b.S2, b.S3, b.H1, b.H2, b.H3, b.H4,
+	return fmt.Sprintf("%d|%d|%d|%d|%d|%d|%d|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%v|%v|%v|%v|%v|%v|%t|%t",
+		b.Version, b.Jc, b.Jmin, b.Jmax, b.S1, b.S2, b.S3, b.S4, b.H1, b.H2, b.H3, b.H4,
 		b.I1, b.I2, b.I3, b.I4, b.I5, b.HeaderProtectionKey,
 		b.ContentPaddingAddition, b.RekeyAfterTime, b.RekeyTimeout, b.RejectAfterTime,
 		b.KeepaliveTimeout, b.MaxHandshakeAttempts, b.RandomTrailers, b.DisableCookies)
@@ -824,7 +824,7 @@ func (s *AwgService) RenderClientConfigs(inbound *model.Inbound, email, endpoint
 				b.WriteString("Address = " + cidr + "\n")
 				b.WriteString("DNS = " + settings.dnsList() + "\n")
 				b.WriteString(fmt.Sprintf("MTU = %d\n", settings.mtu()))
-				// AWG 1.0 obfuscation (must match the server, except Jc/Jmin/Jmax).
+				// Versioned AmneziaWG parameters (must match the server; Jc/Jmin/Jmax may differ).
 				b.WriteString(fmt.Sprintf("Jc = %d\n", obfs.Jc))
 				b.WriteString(fmt.Sprintf("Jmin = %d\n", obfs.Jmin))
 				b.WriteString(fmt.Sprintf("Jmax = %d\n", obfs.Jmax))
