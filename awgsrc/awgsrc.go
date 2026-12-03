@@ -5,6 +5,7 @@ package awgsrc
 
 import (
 	"embed"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
