@@ -47,7 +47,7 @@ systemctl stop "$UNIT"
 if command -v ip >/dev/null 2>&1; then
   while read -r iface; do
     [[ -n "$iface" ]] || continue
-    ip link delete "$iface"
+    ip link delete "$iface" || true
   done < <(ip -o link show | awk -F': ' '$2 ~ /^awg[0-9]+(@.*)?$/ {sub(/@.*/, "", $2); print $2}')
 fi
 
