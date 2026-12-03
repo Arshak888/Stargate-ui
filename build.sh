@@ -212,6 +212,13 @@ else
     ok "submodules: skipped, building whatever is checked out"
 fi
 
+# The AmneziaWG kernel source is embedded by Go, so it is a required build input
+# even when --skip-submodules/--quick is used to reuse the heavier third_party trees.
+if [[ -f .gitmodules && ! -f awgsrc/src/Kbuild ]]; then
+    step "initializing pinned AmneziaWG kernel source (required for go:embed)"
+    do_run git submodule update --init -- awgsrc/src
+fi
+
 # 1. Xray core (built from the pinned third_party/Xray-core submodule) + latest geo.
 if [[ "$SKIP_CORE" != "1" ]]; then
     step "Xray core (third_party/Xray-core) + geo files"
