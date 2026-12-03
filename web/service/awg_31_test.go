@@ -94,3 +94,31 @@ func TestEnsureAwgObfuscationRegeneratesOnVersionChange(t *testing.T) {
 		t.Fatal("AWG 2.0 profile is missing S3")
 	}
 }
+
+func TestAwg31ResolvedConfigAppliesKernelAttributes(t *testing.T) {
+	raw := rawAwgSettings(t, `{"awgVersion":"3.1"}`)
+	ensureAwgObfuscation(raw)
+	encoded, err := json.Marshal(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var settings awgSettings
+	if err := json.Unmarshal(encoded, &settings); err != nil {
+		t.Fatal(err)
+	}
+	obfs := settings.resolveObfs()
+	if err := obfs.validate(); err != nil {
+		t.Fatalf("generated AWG 3.1 profile failed validation: %v", err)
+	}
+	var cfg wgtypes.Config
+	obfs.apply(&cfg)
+	if cfg.HeaderProtectionKey == nil || cfg.ContentPaddingAddition == nil {
+		t.Fatal("AWG 3.1 header protection or content padding was not applied")
+	}
+	if cfg.RandomTrailers == nil || !*cfg.RandomTrailers {
+		t.Fatal("AWG 3.1 RandomTrailers was not applied")
+	}
+	if cfg.DisableCookies == nil || !*cfg.DisableCookies {
+		t.Fatal("AWG 3.1 DisableCookies was not applied")
+	}
+}
