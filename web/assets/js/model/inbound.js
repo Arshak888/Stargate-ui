@@ -5482,8 +5482,10 @@ Inbound.WgcSettings = class extends Inbound.Settings {
     userLimit = 10,
     userLimitStrategy = "accept",
     externalProxy = [],
+    awgVersion = "1.0",
   ) {
     super(protocol);
+    this.awgVersion = awgVersion || "1.0";
     this.dns1 = dns1;
     this.dns2 = dns2;
     this.mtu = mtu;
@@ -5520,11 +5522,13 @@ Inbound.WgcSettings = class extends Inbound.Settings {
       json.userLimit ?? 1,
       json.userLimitStrategy ?? "accept",
       Array.isArray(json.externalProxy) ? json.externalProxy : [],
+      json.awgVersion ?? "1.0",
     );
   }
 
   toJson() {
     return {
+      awgVersion: this.awgVersion || "1.0",
       dns1: this.dns1,
       dns2: this.dns2,
       mtu: this.mtu,
