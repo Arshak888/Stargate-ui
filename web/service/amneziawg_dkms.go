@@ -29,9 +29,22 @@ func ensureAmneziawg() ProvisionStep {
 	// returned early and never built for the fuller kernel that provisioning had just
 	// installed, and AmneziaWG came back missing after the reboot.
 	missing := awgKernelsMissingModule()
-	if len(missing) == 0 && moduleAvailable(amneziawgModule) {
-		return ProvisionStep{Name: name, OK: true,
-			Msg: "amneziawg module already built for every installed kernel"}
+	if moduleAvailable(amneziawgModule) {
+		installedVersion := amneziawgInstalledVersion()
+		if installedVersion == awgsrc.ProtocolVersion && len(missing) == 0 {
+			return ProvisionStep{Name: name, OK: true,
+				Msg: "AmneziaWG " + awgsrc.ProtocolVersion + " already built for every installed kernel"}
+		}
+		if installedVersion != awgsrc.ProtocolVersion {
+			found := installedVersion
+			if found == "" {
+				found = "unknown"
+			}
+			return ProvisionStep{Name: name, OK: true, Warn: true,
+				Msg: "existing AmneziaWG module version " + found + " detected; this panel build targets " +
+					awgsrc.ProtocolVersion + ". The module is not replaced automatically because active AWG tunnels would be interrupted. " +
+					"Run scripts/upgrade-amneziawg-3.1.sh during a maintenance window, then re-export client profiles."}
+		}
 	}
 
 	// Refuse up front on hosts where the module provably cannot build, instead of pulling
@@ -170,7 +183,22 @@ func ensureAmneziawg() ProvisionStep {
 	// Persist so the module autoloads at boot.
 	_ = os.WriteFile("/etc/modules-load.d/amneziawg.conf", []byte("amneziawg\n"), 0644)
 	return ProvisionStep{Name: name + " via " + pm.name, OK: true,
-		Msg: "amneziawg module built + loaded (DKMS " + awgsrc.Version + ")" + extra, Log: log.String()}
+		Msg: "AmneziaWG " + awgsrc.ProtocolVersion + " module built + loaded (DKMS " + awgsrc.Version + ")" + extra, Log: log.String()}
+}
+
+// amneziawgInstalledVersion reads the protocol version embedded by the upstream module.
+// Prefer the loaded module's sysfs value; fall back to modinfo for an installed-but-unloaded
+// module so a fresh panel boot does not mistake an older DKMS build for the current one.
+func amneziawgInstalledVersion() string {
+	if b, err := os.ReadFile("/sys/module/amneziawg/version"); err == nil {
+		if v := strings.TrimSpace(string(b)); v != "" {
+			return v
+		}
+	}
+	if b, err := exec.Command("modinfo", "-F", "version", amneziawgModule).Output(); err == nil {
+		return strings.TrimSpace(string(b))
+	}
+	return ""
 }
 
 // kernelsWithHeaders returns every installed kernel version under /lib/modules that has a
