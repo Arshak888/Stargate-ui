@@ -1376,6 +1376,26 @@ func ensureAwgObfuscation(raw map[string]json.RawMessage) bool {
 		setRawString(raw, "awgParamVersion", version)
 		return true
 	}
+	if marker == "" && version == "1.0" {
+		// Preserve the panel's established AWG 1.0 defaults for newly-created inbounds.
+		// Only mint the four headers; no 3.x parameters are written.
+		for _, d := range []struct {
+			key string
+			def int
+		}{{"jc", 4}, {"jmin", 8}, {"jmax", 80}, {"s1", 77}, {"s2", 90}} {
+			if len(raw[d.key]) == 0 {
+				setRawInt(raw, d.key, d.def)
+			}
+		}
+		vals := uniqueMagic(4)
+		for i, key := range []string{"h1", "h2", "h3", "h4"} {
+			if strings.TrimSpace(jsonString(raw[key])) == "" {
+				setRawString(raw, key, vals[i])
+			}
+		}
+		setRawString(raw, "awgParamVersion", version)
+		return true
+	}
 	if marker == version {
 		return changed
 	}
