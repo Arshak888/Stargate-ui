@@ -4,16 +4,24 @@
     :label-col="{ md: {span:8} }"
     :wrapper-col="{ md: {span:14} }"
 >
-    <!-- AmneziaWG DPI-obfuscation parameters (AWG 1.0). Jc/Jmin/Jmax/S1/S2 are the junk
-         and header-size knobs (numbers); H1-H4 are the magic-header values, minted by
-         the backend and shown read-only. These must match the client, which the
-         generated client config / QR handles automatically. -->
+    <!-- The selected generation is per inbound. Existing profiles remain on legacy 1.0
+         until an administrator explicitly changes the generation and re-issues client files. -->
+    <a-form-item label="AmneziaWG generation">
+        <a-select v-model="inbound.settings.awgVersion" style="width: 100%">
+            <a-select-option value="1.0">AmneziaWG 1.0 (legacy compatibility)</a-select-option>
+            <a-select-option value="2.0">AmneziaWG 2.0</a-select-option>
+            <a-select-option value="3.1">AmneziaWG 3.1 (transport protection)</a-select-option>
+        </a-select>
+        <p :style="{ color: '#888', marginTop: '6px', marginBottom: 0 }">
+            Changing generation regenerates the obfuscation profile. Re-export and reinstall
+            client configurations after saving. AWG 3.1 requires a 3.1-capable client.
+        </p>
+    </a-form-item>
     <a-collapse :style="{ margin: '10px 0' }">
         <a-collapse-panel header="Obfuscation (AmneziaWG)">
             <p :style="{ color: '#888', marginBottom: '12px' }">
-                DPI-obfuscation parameters. These must match on the client, which the
-                generated config and QR embed automatically, so you rarely need to touch
-                them. The magic headers (H1-H4) are minted by the server.
+                Version-specific obfuscation and transport-protection parameters are generated
+                by the server and embedded in exported client profiles.
             </p>
             <a-row type="flex" :gutter="8">
                 <a-col :xs="12" :md="8" :style="{ marginBottom: '8px' }">
@@ -91,6 +99,14 @@
                         <div :style="{ marginBottom: '4px' }">H4</div>
                     </a-tooltip>
                     <a-input :value="inbound.settings.h4" read-only></a-input>
+                </a-col>
+            </a-row>
+            <a-row v-if="inbound.settings.awgVersion === '3.1'" type="flex" :gutter="8">
+                <a-col :span="24" :style="{ marginTop: '8px' }">
+                    <a-alert type="info" show-icon
+                        message="AmneziaWG 3.1 transport protection is enabled"
+                        description="Header protection, random content padding, randomized protocol timers, random trailers and cookie control are generated automatically. Existing client profiles must be re-issued for this inbound."
+                    ></a-alert>
                 </a-col>
             </a-row>
         </a-collapse-panel>
