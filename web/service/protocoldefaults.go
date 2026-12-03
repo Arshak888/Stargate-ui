@@ -287,10 +287,10 @@ func protocolSettingDefaults(protocol model.Protocol) []settingDefault {
 		}
 
 	case model.AWG:
-		// Inbound.AwgSettings: WgcSettings plus the AWG 1.0 obfuscation parameters.
-		// Jc/Jmin/Jmax/S1/S2 are the AmneziaWG defaults; the magic headers H1-H4 are
-		// minted by AwgService (like serverPubKey) and start empty.
+		// Inbound.AwgSettings: versioned AmneziaWG parameters. New inbounds start
+		// on 1.0 for compatibility; admins can opt into 2.0 or 3.1 per inbound.
 		return []settingDefault{
+			def("awgVersion", "1.0"),
 			def("dns1", "1.1.1.1"),
 			def("dns2", "1.0.0.1"),
 			def("mtu", 1420),
