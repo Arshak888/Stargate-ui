@@ -556,6 +556,10 @@ func (s *AwgService) buildPeers(inbound *model.Inbound, settings *awgSettings, d
 // without disturbing unrelated live sessions.
 func (s *AwgService) reconcilePeers(cl *wgctrl.Client, iface string, priv *wgtypes.Key, port int, obfs awgObfs, desired []wgtypes.PeerConfig) error {
 	dev, derr := cl.Device(iface)
+	if derr == nil && dev != nil && obfs.Version > dev.AmneziaVersion {
+		return fmt.Errorf("inbound requires AmneziaWG %s but kernel module supports %s; upgrade the kernel module before enabling this generation",
+			obfs.Version.String(), dev.AmneziaVersion.String())
+	}
 	curAllowed := make(map[string]string)
 	if derr == nil && dev != nil {
 		for _, p := range dev.Peers {
