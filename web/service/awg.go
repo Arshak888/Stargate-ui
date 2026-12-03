@@ -52,10 +52,10 @@ const (
 	amneziawgLinkKind = "amneziawg"
 )
 
-// awgSettings is the AmneziaWG slice of an inbound's Settings JSON. Clones wgcSettings and
-// adds the AWG 1.0 obfuscation parameters. All obfuscation params must match between server
-// and client EXCEPT Jc/Jmin/Jmax (junk counts may differ per peer). Magic headers H1-H4 are
-// stored as strings (the AmneziaWG 2.0 form allows ranges like "5-9"; 1.0 uses single values).
+// awgSettings is the AmneziaWG slice of an inbound's Settings JSON. It stores a selected
+// protocol generation and the generated parameters shared by server and client. Jc/Jmin/Jmax
+// may differ per peer; all other negotiated parameters must match. Header values are stored
+// as strings because 2.x/3.x support ranges and the generated .conf format is textual.
 type awgSettings struct {
 	ServerPrivKey string `json:"serverPrivKey"`
 	ServerPubKey  string `json:"serverPubKey"`
