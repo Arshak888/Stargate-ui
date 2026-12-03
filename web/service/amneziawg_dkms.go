@@ -43,7 +43,7 @@ func ensureAmneziawg() ProvisionStep {
 			return ProvisionStep{Name: name, OK: true, Warn: true,
 				Msg: "existing AmneziaWG module version " + found + " detected; this panel build targets " +
 					awgsrc.ProtocolVersion + ". The module is not replaced automatically because active AWG tunnels would be interrupted. " +
-					"Run scripts/upgrade-amneziawg-3.1.sh during a maintenance window, then re-export client profiles."}
+					"Run scripts/upgrade-amneziawg-3.1.sh during a maintenance window. Existing inbounds keep their saved generation; re-export profiles only for inbounds you switch to 3.1."}
 		}
 	}
 
